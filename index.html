@@ -546,13 +546,38 @@ function renderHome(){
         <div class="t1">${escapeHtml(v.numOT)} — ${escapeHtml(v.equipo)||'Sin equipo'}</div>
         <div class="t2">${v.fecha||''}</div>
       </div>
-      <button onclick="confirmDelete('${v.id}')" style="border:none;background:none;color:var(--muted);font-size:16px;padding:4px 6px;">🗑</button>
+      <button onclick="duplicateOT('${v.id}')" title="Duplicar" style="border:none;background:none;color:var(--muted);font-size:16px;padding:4px 6px;">📋</button>
+      <button onclick="confirmDelete('${v.id}')" title="Eliminar" style="border:none;background:none;color:var(--muted);font-size:16px;padding:4px 6px;">🗑</button>
       <div class="chev" onclick="openOT('${v.id}')" style="cursor:pointer">›</div>
     </div>
   `).join('');
 }
 function confirmDelete(id){
   if(confirm('¿Eliminar esta orden de trabajo guardada? Esta acción no se puede deshacer.')) deleteOT(id);
+}
+async function duplicateOT(id){
+  const original = await loadOT(id);
+  if(!original){ showToast('No se pudo cargar la orden'); return; }
+  const copy = JSON.parse(JSON.stringify(original));
+  copy.id = uid();
+  copy.createdAt = Date.now();
+  copy.updatedAt = Date.now();
+  copy.general.numOT = ""; // debe quedar vacío: es la clave única, si se repite sobrescribe la original
+  copy.general.fecha = new Date().toISOString().slice(0,10);
+  copy.general.horaIni = ""; copy.general.horaFin = "";
+  copy.fotoEquipo = null;
+  copy.fotos = [];
+  // Se limpian firmas y próxima visita, ya que corresponden a la intervención original
+  copy.firmaTecNombre = ""; copy.firmaTecCC = "";
+  copy.firmaAdmNombre = ""; copy.firmaAdmCargo = "";
+  copy.firmaRecNombre = ""; copy.firmaRecCargo = ""; copy.firmaRecHora = "";
+  copy.proxima = "";
+  await idbPut(copy);
+  await loadIndex();
+  current = copy;
+  fillForm();
+  showScreen('formScreen');
+  showToast('Copia creada — asigna un nuevo N° OT y guarda ✓');
 }
 async function openOT(id){
   const v = await loadOT(id);
